@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from http import HTTPStatus
 from typing import Any
 import uuid
 
+import aiohttp
 from aiohttp import web
 
 from homeassistant.components import conversation
@@ -16,14 +18,21 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.const import EntityStateAttribute
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import chat_session, intent
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CONF_AGENT_ID,
     CONF_LOCAL_FIRST,
+    CONF_PC_SWITCH,
+    CONF_RELAY_PREFIXES,
+    CONF_RELAY_SECRET,
+    CONF_RELAY_URL,
     DEFAULT_AGENT_ID,
     DEFAULT_LOCAL_FIRST,
+    DEFAULT_RELAY_PREFIXES,
     DOMAIN,
     MODEL_ID,
+    RELAY_TIMEOUT,
     REQUEST_TIMEOUT,
     URL_BASE,
 )
@@ -91,6 +100,61 @@ def _speech(response: intent.IntentResponse) -> str:
     return "응답이 없어요."
 
 
+def _relay_text(text: str, prefixes: str) -> str | None:
+    """Return the text without its prefix if it starts with one, else None."""
+    names = [p.strip() for p in prefixes.split(",") if p.strip()]
+    if not names:
+        return None
+    pattern = (
+        r"^\s*(?:"
+        + "|".join(re.escape(n) for n in names)
+        + r")(?:야|아|님|씨)?(?:[\s,.!?:~]+|$)"
+    )
+    match = re.match(pattern, text, re.IGNORECASE)
+    if not match:
+        return None
+    return text[match.end():].strip()
+
+
+async def _async_ask_relay(
+    hass: HomeAssistant, options: dict[str, Any], text: str
+) -> str:
+    """Send the question to the PC relay; turn the PC on if it can't be reached."""
+    if not text:
+        return "네, 무엇을 할까요? 클로드 다음에 말을 이어서 해 주세요."
+    url = str(options.get(CONF_RELAY_URL, "")).rstrip("/") + "/ask"
+    headers = {"Authorization": f"Bearer {options.get(CONF_RELAY_SECRET, '')}"}
+    session = async_get_clientsession(hass)
+    try:
+        async with session.post(
+            url,
+            json={"text": text},
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=RELAY_TIMEOUT, connect=4),
+        ) as resp:
+            if resp.status == 403:
+                return "PC 중계기가 비밀 키를 받지 않았어요. 설정을 확인해 주세요."
+            if resp.status != 200:
+                return "PC 중계기에서 오류가 났어요."
+            data = await resp.json(content_type=None)
+            return str(data.get("answer") or "응답이 없어요.")
+    except TimeoutError:
+        return "PC의 Claude가 너무 오래 걸려서 멈췄어요."
+    except aiohttp.ClientConnectionError:
+        pc_switch = options.get(CONF_PC_SWITCH)
+        state = hass.states.get(pc_switch) if pc_switch else None
+        if state is None:
+            return "PC에 연결하지 못했어요."
+        if state.domain == "button" or state.state == "off":
+            domain = state.domain
+            service = "press" if domain == "button" else "turn_on"
+            await hass.services.async_call(
+                domain, service, {"entity_id": pc_switch}, blocking=False
+            )
+            return "PC를 켜는 중이에요. 1분쯤 뒤에 다시 말해 주세요."
+        return "PC는 켜져 있는데 Claude 중계기가 아직 준비되지 않았어요. 잠시 뒤에 다시 말해 주세요."
+
+
 def _entry_options(hass: HomeAssistant) -> dict[str, Any] | None:
     data = hass.data.get(DOMAIN) or {}
     entry_id = data.get("entry_id")
@@ -143,6 +207,18 @@ class EvenChatView(HomeAssistantView):
         text = _last_user_text(body.get("messages") if isinstance(body, dict) else None)
         if not text:
             return _openai_error("No user message", HTTPStatus.BAD_REQUEST)
+
+        if options.get(CONF_RELAY_URL) and (
+            relay_text := _relay_text(
+                text, options.get(CONF_RELAY_PREFIXES, DEFAULT_RELAY_PREFIXES)
+            )
+        ) is not None:
+            try:
+                reply = await _async_ask_relay(hass, options, relay_text)
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Even Agent relay request failed")
+                reply = "PC의 Claude에 묻다가 오류가 났어요."
+            return web.json_response(_completion(reply))
 
         user = request["hass_user"]
         # One conversation per access token: the Even guide asks for one

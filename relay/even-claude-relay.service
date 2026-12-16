@@ -1,0 +1,16 @@
+[Unit]
+Description=Even Claude relay (Home Assistant Even Agent -> Claude Code)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=REPLACE_USER
+EnvironmentFile=/etc/even-claude-relay.env
+ExecStart=/usr/bin/python3 /opt/even-claude-relay/even_claude_relay.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -16,13 +16,24 @@ from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     ConversationAgentSelector,
+    EntitySelector,
+    EntitySelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
     CONF_AGENT_ID,
     CONF_LOCAL_FIRST,
+    CONF_PC_SWITCH,
+    CONF_RELAY_PREFIXES,
+    CONF_RELAY_SECRET,
+    CONF_RELAY_URL,
     DEFAULT_AGENT_ID,
     DEFAULT_LOCAL_FIRST,
+    DEFAULT_PC_SWITCH,
+    DEFAULT_RELAY_PREFIXES,
     DOMAIN,
 )
 
@@ -38,6 +49,24 @@ def _schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_LOCAL_FIRST,
                 default=defaults.get(CONF_LOCAL_FIRST, DEFAULT_LOCAL_FIRST),
             ): BooleanSelector(),
+            vol.Optional(
+                CONF_RELAY_URL,
+                description={"suggested_value": defaults.get(CONF_RELAY_URL, "")},
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
+            vol.Optional(
+                CONF_RELAY_SECRET,
+                description={"suggested_value": defaults.get(CONF_RELAY_SECRET, "")},
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Required(
+                CONF_RELAY_PREFIXES,
+                default=defaults.get(CONF_RELAY_PREFIXES, DEFAULT_RELAY_PREFIXES),
+            ): TextSelector(),
+            vol.Optional(
+                CONF_PC_SWITCH,
+                description={
+                    "suggested_value": defaults.get(CONF_PC_SWITCH, DEFAULT_PC_SWITCH)
+                },
+            ): EntitySelector(EntitySelectorConfig(domain=["switch", "button"])),
         }
     )
 

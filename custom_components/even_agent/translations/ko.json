@@ -1,13 +1,19 @@
 {
   "config": {
-    "abort": {"single_instance_allowed": "Even Agent가 이미 설정돼 있어요."},
+    "abort": {
+      "single_instance_allowed": "Even Agent가 이미 설정돼 있어요."
+    },
     "step": {
       "user": {
         "title": "Even Agent",
         "description": "Even AI 사용자 지정 에이전트 주소: https://<HA 주소>/api/even_agent/v1/chat/completions",
         "data": {
           "agent_id": "대화 에이전트",
-          "local_first": "간단한 명령은 기본 Assist로 먼저 처리"
+          "local_first": "간단한 명령은 기본 Assist로 먼저 처리",
+          "relay_url": "PC 중계기 주소 (예: http://192.168.1.94:8765)",
+          "relay_secret": "PC 중계기 비밀 키",
+          "relay_prefixes": "PC의 Claude로 보낼 말머리 (쉼표로 구분)",
+          "pc_switch": "PC 켜는 스위치"
         }
       }
     }
@@ -17,7 +23,11 @@
       "init": {
         "data": {
           "agent_id": "대화 에이전트",
-          "local_first": "간단한 명령은 기본 Assist로 먼저 처리"
+          "local_first": "간단한 명령은 기본 Assist로 먼저 처리",
+          "relay_url": "PC 중계기 주소 (예: http://192.168.1.94:8765)",
+          "relay_secret": "PC 중계기 비밀 키",
+          "relay_prefixes": "PC의 Claude로 보낼 말머리 (쉼표로 구분)",
+          "pc_switch": "PC 켜는 스위치"
         }
       }
     }
