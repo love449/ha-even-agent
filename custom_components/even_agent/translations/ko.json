@@ -1,0 +1,25 @@
+{
+  "config": {
+    "abort": {"single_instance_allowed": "Even Agent가 이미 설정돼 있어요."},
+    "step": {
+      "user": {
+        "title": "Even Agent",
+        "description": "Even AI 사용자 지정 에이전트 주소: https://<HA 주소>/api/even_agent/v1/chat/completions",
+        "data": {
+          "agent_id": "대화 에이전트",
+          "local_first": "간단한 명령은 기본 Assist로 먼저 처리"
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "agent_id": "대화 에이전트",
+          "local_first": "간단한 명령은 기본 Assist로 먼저 처리"
+        }
+      }
+    }
+  }
+}
